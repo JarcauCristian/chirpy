@@ -7,6 +7,8 @@ import (
 	"os"
 
 	"github.com/JarcauCristian/chirpy/internal/config"
+	"github.com/JarcauCristian/chirpy/internal/handle"
+	// "github.com/JarcauCristian/chirpy/internal/handle"
 )
 
 func parseArgs(args []string) (config.Config, error) {
@@ -38,7 +40,16 @@ func main() {
 		Handler: mux,
 	}
 
-	mux.Handle("/", http.FileServer(http.Dir("./assets")))
+	mux.HandleFunc("GET /healthz", handle.HealthzHandle)
+	mux.Handle(
+		"/app/",
+		http.StripPrefix(
+			"/app",
+			http.FileServer(
+				http.Dir("./assets"),
+			),
+		),
+	)
 
 	log.Printf("Server is listening on %s...\n", server.Addr)
 	if err := server.ListenAndServe(); err != nil {
