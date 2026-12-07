@@ -1,0 +1,71 @@
+package handle
+
+import (
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"github.com/JarcauCristian/chirpy/internal/auth"
+	"github.com/JarcauCristian/chirpy/internal/config"
+	"github.com/JarcauCristian/chirpy/internal/database"
+	"github.com/JarcauCristian/chirpy/internal/middleware"
+)
+
+type UserRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+type UserResponse struct {
+	ID        string `json:"id"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
+	Email     string `json:"email"`
+}
+
+func CreateUserHandle(w http.ResponseWriter, r *http.Request) {
+	defer r.Body.Close()
+
+	var request UserRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write([]byte("Invalid request body."))
+		return
+	}
+
+	cfg := r.Context().Value(middleware.ConfigKey).(*config.Config)
+
+	hashedPassword, err := auth.HashPassword(request.Password)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		w.Write([]byte("User creation failed."))
+		return
+	}
+
+	user, err := cfg.DbQueries.CreateUser(r.Context(), database.CreateUserParams{
+		Email:          request.Email,
+		HashedPassword: hashedPassword,
+	})
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		w.Write([]byte("User creation failed."))
+		return
+	}
+
+	response, err := json.Marshal(
+		UserResponse{
+			ID:        user.ID.String(),
+			CreatedAt: user.CreatedAt.Time.Format(time.RFC3339),
+			UpdatedAt: user.UpdatedAt.Time.Format(time.RFC3339),
+			Email:     user.Email,
+		},
+	)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		w.Write([]byte("Response creation failure."))
+		return
+	}
+
+	w.WriteHeader(http.StatusCreated)
+	w.Write(response)
+}
