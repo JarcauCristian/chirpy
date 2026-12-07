@@ -6,32 +6,43 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/joho/godotenv"
+	_ "github.com/lib/pq"
+
 	"github.com/JarcauCristian/chirpy/internal/config"
 	"github.com/JarcauCristian/chirpy/internal/handle"
-	// "github.com/JarcauCristian/chirpy/internal/handle"
+	"github.com/JarcauCristian/chirpy/internal/middleware"
 )
 
-func parseArgs(args []string) (config.Config, error) {
+func parseArgs(args []string) (*config.Config, error) {
 	idx := 1
 	c := config.NewConfig()
 
 	for idx < len(args)-1 {
 		if args[idx] == "--port" {
-			if err := c.SetPort(args[idx+1]); err != nil {
-				return config.Config{}, err
+			if err := c.SetPort(args[idx+1], false); err != nil {
+				return nil, err
 			}
 			idx += 1
 		}
 		idx += 1
 	}
 
-	return c, nil
+	return &c, nil
 }
 
 func main() {
+	if err := godotenv.Load(); err != nil {
+		log.Fatalf("Failed to load the environment file: err=%s", err.Error())
+	}
+
 	config, err := parseArgs(os.Args)
 	if err != nil {
 		log.Fatalf("Failed to build the configuration from the arguments: err=%s", err.Error())
+	}
+
+	if err := config.SetDbQueries("", true); err != nil {
+		log.Fatalf("Failed to setup the database: err=%s", err.Error())
 	}
 
 	mux := http.NewServeMux()
@@ -40,13 +51,29 @@ func main() {
 		Handler: mux,
 	}
 
-	mux.HandleFunc("GET /healthz", handle.HealthzHandle)
+	metricsMiddleware := middleware.MiddlewareMetricsInc(config)
+	apiConfigMiddleware := middleware.MiddlewareApiConfig(config)
+
+	mux.HandleFunc("GET /api/healthz", handle.HealthzHandle)
+	mux.Handle("POST /api/login", apiConfigMiddleware(handle.LoginHandle))
+
+	mux.Handle("POST /api/users", apiConfigMiddleware(handle.CreateUserHandle))
+
+	mux.Handle("POST /api/chirps", apiConfigMiddleware(handle.CreateChirpHandle))
+	mux.Handle("GET /api/chirps", apiConfigMiddleware(handle.GetChirpsHandle))
+	mux.Handle("GET /api/chirps/{chirpID}", apiConfigMiddleware(handle.GetChirpHandle))
+	mux.HandleFunc("POST /api/chirps/validate", handle.ValidateChirpHandle)
+
+	mux.Handle("GET /admin/metrics", apiConfigMiddleware(handle.MetricsHandle))
+	mux.Handle("POST /admin/reset", apiConfigMiddleware(handle.ResetHandle))
 	mux.Handle(
 		"/app/",
-		http.StripPrefix(
-			"/app",
-			http.FileServer(
-				http.Dir("./assets"),
+		metricsMiddleware(
+			http.StripPrefix(
+				"/app",
+				http.FileServer(
+					http.Dir("./assets"),
+				),
 			),
 		),
 	)
