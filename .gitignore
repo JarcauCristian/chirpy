@@ -5,6 +5,7 @@
 !go.mod
 !go.sum
 !main.go
+!sqlc.yaml
 
 !*/
 !internal/*
