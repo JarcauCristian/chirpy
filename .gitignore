@@ -9,3 +9,5 @@
 !*/
 !internal/*
 !internal/**/*.go
+!sql/*
+!sql/**/*.sql
