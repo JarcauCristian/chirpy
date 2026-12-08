@@ -12,37 +12,36 @@ import (
 	"github.com/JarcauCristian/chirpy/internal/database"
 )
 
-var ErrPortOutsideRange = errors.New("the port is outside of the standard TCP/UDP port range (1, 65535)")
+const DefaultPort = 8080
+const PortEnvKey = "PORT"
 
-type RawPort interface {
-	string | int
-}
+var ErrPortOutsideRange = errors.New("the port is outside of the standard TCP/UDP port range (1, 65535)")
 
 type Config struct {
 	Port           int
-	DbQueries      *database.Queries 
+	DbQueries      *database.Queries
 	FileServerHits atomic.Int32
 }
 
 func NewConfig() Config {
 	return Config{
-		Port: 8080,
+		Port: DefaultPort,
 	}
 }
 
-func (c *Config) SetPort[T RawPort](port T, fromEnv bool) error {
+func (c *Config) SetPort(port any, fromEnv bool) error {
 	if fromEnv {
-		p, err := parseStringPort(os.Getenv("PORT"))
+		p, err := parseStringPort(os.Getenv(PortEnvKey))
 		if err != nil {
 			return err
 		}
 		c.Port = p
 		return nil
 	}
-	
-	switch v := any(port).(type) {
+
+	switch v := port.(type) {
 	case int:
-		if v < 1 || v > 65536 {
+		if !isValidPort(v) {
 			return ErrPortOutsideRange
 		}
 		c.Port = v
@@ -52,6 +51,8 @@ func (c *Config) SetPort[T RawPort](port T, fromEnv bool) error {
 			return err
 		}
 		c.Port = p
+	default:
+		return fmt.Errorf("port type can be only string or int, got %T", v)
 	}
 	return nil
 }
@@ -80,9 +81,13 @@ func parseStringPort(port string) (int, error) {
 		return 0, fmt.Errorf("invalid port %q: err=%s", port, err.Error())
 	}
 
-	if p < 1 || p > 65536 {
+	if !isValidPort(p) {
 		return 0, ErrPortOutsideRange
 	}
 
 	return p, nil
+}
+
+func isValidPort(port int) bool {
+	return port > 0 && port < 65536
 }
