@@ -9,7 +9,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/JarcauCristian/chirpy/internal/auth"
 	"github.com/JarcauCristian/chirpy/internal/config"
 	"github.com/JarcauCristian/chirpy/internal/database"
 	"github.com/JarcauCristian/chirpy/internal/middleware"
@@ -31,18 +30,7 @@ type CreateChirpResponse struct {
 func CreateChirpHandle(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 	cfg := r.Context().Value(middleware.ConfigKey).(*config.Config)
-
-	token, err := auth.GetBearerToken(r.Header)
-	if err != nil {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-
-	userID, err := auth.ValidateJWT(token, cfg.TokenSecret)
-	if err != nil {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
+	userID := r.Context().Value(middleware.UserIDKey).(uuid.UUID)
 
 	var request CreateChirpRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {

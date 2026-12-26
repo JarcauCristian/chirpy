@@ -123,7 +123,7 @@ func RefreshTokenHandle(w http.ResponseWriter, r *http.Request) {
 	w.Write(res)
 }
 
-func RevokeRefreshToken(w http.ResponseWriter, r *http.Request) {
+func RevokeRefreshTokenHandle(w http.ResponseWriter, r *http.Request) {
 	cfg := r.Context().Value(middleware.ConfigKey).(*config.Config)
 
 	refreshToken, err := auth.GetBearerToken(r.Header)

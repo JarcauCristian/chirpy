@@ -10,6 +10,7 @@ import (
 	"github.com/JarcauCristian/chirpy/internal/config"
 	"github.com/JarcauCristian/chirpy/internal/database"
 	"github.com/JarcauCristian/chirpy/internal/middleware"
+	"github.com/google/uuid"
 )
 
 type UserRequest struct {
@@ -22,8 +23,8 @@ type UserResponse struct {
 	CreatedAt    string `json:"created_at"`
 	UpdatedAt    string `json:"updated_at"`
 	Email        string `json:"email"`
-	Token        string `json:"token"`
-	RefreshToken string `json:"refresh_token"`
+	Token        string `json:"token,omitempty"`
+	RefreshToken string `json:"refresh_token,omitempty"`
 }
 
 func CreateUserHandle(w http.ResponseWriter, r *http.Request) {
@@ -94,5 +95,51 @@ func CreateUserHandle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusCreated)
+	w.Write(response)
+}
+
+func UpdateUserHandle(w http.ResponseWriter, r *http.Request) {
+	defer r.Body.Close()
+	cfg := r.Context().Value(middleware.ConfigKey).(*config.Config)
+	userID := r.Context().Value(middleware.UserIDKey).(uuid.UUID)
+
+	var request UserRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write([]byte("Invalid request body."))
+		return
+	}
+
+	hashedPassword, err := auth.HashPassword(request.Password)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		w.Write([]byte("User update failed."))
+		return
+	}
+
+	user, err := cfg.DbQueries.UpdateUser(r.Context(), database.UpdateUserParams{
+		ID:             userID,
+		Email:          request.Email,
+		HashedPassword: hashedPassword,
+	})
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		w.Write([]byte("User update failed."))
+		return
+	}
+
+	response, err := json.Marshal(UserResponse{
+		ID:        user.ID.String(),
+		CreatedAt: user.CreatedAt.Time.Format(time.RFC3339),
+		UpdatedAt: user.UpdatedAt.Time.Format(time.RFC3339),
+		Email:     user.Email,
+	})
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		w.Write([]byte("User update failed."))
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
 	w.Write(response)
 }

@@ -61,13 +61,42 @@ func main() {
 	mux.HandleFunc("GET /api/healthz", handle.HealthzHandle)
 	mux.Handle("POST /api/login", apiConfigMiddleware(handle.LoginHandle))
 	mux.Handle("POST /api/refresh", apiConfigMiddleware(handle.RefreshTokenHandle))
-	mux.Handle("POST /api/revoke", apiConfigMiddleware(handle.RevokeRefreshToken))
+	mux.Handle("POST /api/revoke", apiConfigMiddleware(handle.RevokeRefreshTokenHandle))
 
 	mux.Handle("POST /api/users", apiConfigMiddleware(handle.CreateUserHandle))
+	mux.Handle(
+		"PUT /api/users",
+		apiConfigMiddleware(
+			middleware.AuthorizationMiddleware(
+				handle.UpdateUserHandle,
+			),
+		),
+	)
 
-	mux.Handle("POST /api/chirps", apiConfigMiddleware(handle.CreateChirpHandle))
-	mux.Handle("GET /api/chirps", apiConfigMiddleware(handle.GetChirpsHandle))
-	mux.Handle("GET /api/chirps/{chirpID}", apiConfigMiddleware(handle.GetChirpHandle))
+	mux.Handle(
+		"POST /api/chirps",
+		apiConfigMiddleware(
+			middleware.AuthorizationMiddleware(
+				handle.CreateChirpHandle,
+			),
+		),
+	)
+	mux.Handle(
+		"GET /api/chirps",
+		apiConfigMiddleware(
+			middleware.AuthorizationMiddleware(
+				handle.GetChirpsHandle,
+			),
+		),
+	)
+	mux.Handle(
+		"GET /api/chirps/{chirpID}",
+		apiConfigMiddleware(
+			middleware.AuthorizationMiddleware(
+				handle.GetChirpHandle,
+			),
+		),
+	)
 	mux.HandleFunc("POST /api/chirps/validate", handle.ValidateChirpHandle)
 
 	mux.Handle("GET /admin/metrics", apiConfigMiddleware(handle.MetricsHandle))
