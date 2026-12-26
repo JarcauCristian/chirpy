@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JarcauCristian/chirpy/internal/auth"
 	"github.com/JarcauCristian/chirpy/internal/config"
 	"github.com/JarcauCristian/chirpy/internal/database"
 	"github.com/JarcauCristian/chirpy/internal/middleware"
@@ -29,6 +30,19 @@ type CreateChirpResponse struct {
 
 func CreateChirpHandle(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
+	cfg := r.Context().Value(middleware.ConfigKey).(*config.Config)
+
+	token, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+
+	userID, err := auth.ValidateJWT(token, cfg.TokenSecret)
+	if err != nil {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
 
 	var request CreateChirpRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
@@ -37,7 +51,6 @@ func CreateChirpHandle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cfg := r.Context().Value(middleware.ConfigKey).(*config.Config)
 	chirp, err := cfg.DbQueries.CreateChirp(r.Context(), database.CreateChirpParams{
 		Body:   request.Body,
 		UserID: request.UserID,
@@ -53,7 +66,7 @@ func CreateChirpHandle(w http.ResponseWriter, r *http.Request) {
 		CreatedAt: chirp.CreatedAt.Format(time.RFC3339),
 		UpdatedAt: chirp.UpdatedAt.Format(time.RFC3339),
 		Body:      chirp.Body,
-		UserID:    chirp.UserID.UUID.String(),
+		UserID:    userID.String(),
 	})
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)

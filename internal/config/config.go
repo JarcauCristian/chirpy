@@ -21,6 +21,7 @@ type Config struct {
 	Port           int
 	DbQueries      *database.Queries
 	FileServerHits atomic.Int32
+	TokenSecret    string
 }
 
 func NewConfig() Config {
@@ -72,6 +73,20 @@ func (c *Config) SetDbQueries(dbUrl string, fromEnv bool) error {
 		return err
 	}
 	c.DbQueries = database.New(db)
+	return nil
+}
+
+func (c *Config) SetTokenSecret(tokenSecret string, fromEnv bool) error {
+	secret := tokenSecret
+	if fromEnv {
+		secret = os.Getenv("TOKEN_SECRET")
+	}
+
+	if secret == "" {
+		return errors.New("the token secret cannot be empty")
+	}
+
+	c.TokenSecret = secret
 	return nil
 }
 

@@ -21,6 +21,7 @@ type UserResponse struct {
 	CreatedAt string `json:"created_at"`
 	UpdatedAt string `json:"updated_at"`
 	Email     string `json:"email"`
+	Token     string `json:"token"`
 }
 
 func CreateUserHandle(w http.ResponseWriter, r *http.Request) {
@@ -52,12 +53,20 @@ func CreateUserHandle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	token, err := auth.MakeJWT(user.ID, cfg.TokenSecret, time.Hour)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		w.Write([]byte("User creation failed."))
+		return
+	}
+
 	response, err := json.Marshal(
 		UserResponse{
 			ID:        user.ID.String(),
 			CreatedAt: user.CreatedAt.Time.Format(time.RFC3339),
 			UpdatedAt: user.UpdatedAt.Time.Format(time.RFC3339),
 			Email:     user.Email,
+			Token:     token,
 		},
 	)
 	if err != nil {

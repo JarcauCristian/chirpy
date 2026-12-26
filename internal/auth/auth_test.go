@@ -2,6 +2,7 @@ package auth
 
 import (
 	"crypto/rand"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -10,10 +11,69 @@ import (
 	"github.com/google/uuid"
 )
 
+type bearerTokenCase struct {
+	Token      string
+	ShouldFail bool
+}
+
+func createAuthorizationHTTPHeaderFromString(token string) http.Header {
+	headers := http.Header{}
+	headers.Add("Authorization", token)
+	return headers
+}
+
 func TestHashPasswordFailsWhenEmpty(t *testing.T) {
 	_, err := HashPassword("")
 	if err == nil {
 		t.Fatal("now error was raised for an empty password")
+	}
+}
+
+func TestGetBearerToken(t *testing.T) {
+	cases := map[string]bearerTokenCase{
+		"correct_token": {
+			Token:      "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTUxNjIzOTAyMn0.KMUFsIDTnFmyG3nMiGM6H9FNFUROf3wh7SmqJp-QV30",
+			ShouldFail: false,
+		},
+		"lower_case_bearer": {
+			Token:      "bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTUxNjIzOTAyMn0.KMUFsIDTnFmyG3nMiGM6H9FNFUROf3wh7SmqJp-QV30",
+			ShouldFail: true,
+		},
+		"no_spaces": {
+			Token:      "BearereyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTUxNjIzOTAyMn0.KMUFsIDTnFmyG3nMiGM6H9FNFUROf3wh7SmqJp-QV30",
+			ShouldFail: true,
+		},
+		"malformed_token": {
+			Token:      "Beare eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTUxNjIzOTAyMn0.KMUFsIDTnFmyG3nMiGM6H9FNFUROf3wh7SmqJp-QV30",
+			ShouldFail: true,
+		},
+		"incorrect_token": {
+			Token:      "this ain't no token",
+			ShouldFail: true,
+		},
+	}
+
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			headers := createAuthorizationHTTPHeaderFromString(c.Token)
+			token, err := GetBearerToken(headers)
+			if c.ShouldFail && err == nil {
+				t.Fatalf("expected an error for token '%s', got none", c.Token)
+			}
+
+			if len(token) == 0 && err == nil {
+				t.Fatalf("expected an error for a zero length token")
+			}
+		})
+	}
+}
+
+func TestGetBearerTokenNoAuthorizationHeader(t *testing.T) {
+	headers := http.Header{}
+
+	_, err := GetBearerToken(headers)
+	if err == nil {
+		t.Fatal("expected an error when there is no 'Authorization' header present")
 	}
 }
 

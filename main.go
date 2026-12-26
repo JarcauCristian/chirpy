@@ -45,6 +45,10 @@ func main() {
 		log.Fatalf("Failed to setup the database: err=%s", err.Error())
 	}
 
+	if err := config.SetTokenSecret("", true); err != nil {
+		log.Fatalf("Failed to setup the database: err=%s", err.Error())
+	}
+
 	mux := http.NewServeMux()
 	server := &http.Server{
 		Addr:    fmt.Sprintf(":%d", config.Port),

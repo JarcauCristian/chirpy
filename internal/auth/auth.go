@@ -1,7 +1,10 @@
 package auth
 
 import (
+	"errors"
 	"fmt"
+	"net/http"
+	"strings"
 	"time"
 
 	"github.com/alexedwards/argon2id"
@@ -15,6 +18,26 @@ func HashPassword(password string) (string, error) {
 	}
 
 	return argon2id.CreateHash(password, argon2id.DefaultParams)
+}
+
+func GetBearerToken(headers http.Header) (string, error) {
+	authorizationValue := headers.Get("Authorization")
+	if authorizationValue == "" {
+		return "", errors.New("there is no 'Authorization' header present")
+	}
+
+	token, ok := strings.CutPrefix(authorizationValue, "Bearer ")
+	if !ok {
+		return "", fmt.Errorf("the header value is malformed: %s", authorizationValue)
+	}
+
+	trimmed := strings.Trim(token, " ")
+
+	if trimmed == "" {
+		return "", fmt.Errorf("the token is empty")
+	}
+
+	return trimmed, nil
 }
 
 func CheckPassword(password, hash string) (bool, error) {
