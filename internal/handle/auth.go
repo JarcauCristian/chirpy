@@ -78,3 +78,42 @@ func LoginHandle(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	w.Write(response)
 }
+
+func RefreshTokenHandle(w http.ResponseWriter, r *http.Request) {
+	cfg := r.Context().Value(middleware.ConfigKey).(*config.Config)
+
+	refreshToken, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+
+	userID, err := cfg.DbQueries.GetUserByRefreshToken(r.Context(), refreshToken)
+	if err != nil {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+
+	token, err := auth.MakeJWT(userID, cfg.TokenSecret, auth.AccessTokenTTL)
+	if err != nil {
+		w.WriteHeader(http.StatusUnauthorized)
+		w.Write([]byte("token refresh failed"))
+		return
+	}
+
+	response := struct {
+		Token string `json:"token"`
+	}{
+		Token: token,
+	}
+
+	res, err := json.Marshal(response)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		w.Write([]byte("response creation failed"))
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	w.Write(res)
+}
