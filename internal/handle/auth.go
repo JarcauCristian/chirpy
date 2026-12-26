@@ -65,6 +65,7 @@ func LoginHandle(w http.ResponseWriter, r *http.Request) {
 			CreatedAt:    user.CreatedAt.Time.Format(time.RFC3339),
 			UpdatedAt:    user.UpdatedAt.Time.Format(time.RFC3339),
 			Email:        user.Email,
+			IsChirpyRed:  user.IsChirpyRed,
 			Token:        token,
 			RefreshToken: refreshToken,
 		},
@@ -132,7 +133,12 @@ func RevokeRefreshTokenHandle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = cfg.DbQueries.RevokeRefreshToken(r.Context(), refreshToken)
+	rows, err := cfg.DbQueries.RevokeRefreshToken(r.Context(), refreshToken)
+	if rows == 0 {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		w.Write([]byte("revocation failed"))

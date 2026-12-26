@@ -117,6 +117,8 @@ func main() {
 		),
 	)
 
+	mux.Handle("POST /api/polka/webhooks", apiConfigMiddleware(handle.PolkaWebHookHandle))
+
 	log.Printf("Server is listening on %s...\n", server.Addr)
 	if err := server.ListenAndServe(); err != nil {
 		log.Fatal("Starting the server failed!")

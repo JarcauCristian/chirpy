@@ -23,6 +23,7 @@ type UserResponse struct {
 	CreatedAt    string `json:"created_at"`
 	UpdatedAt    string `json:"updated_at"`
 	Email        string `json:"email"`
+	IsChirpyRed  bool   `json:"is_chirpy_red"`
 	Token        string `json:"token,omitempty"`
 	RefreshToken string `json:"refresh_token,omitempty"`
 }
@@ -84,6 +85,7 @@ func CreateUserHandle(w http.ResponseWriter, r *http.Request) {
 			CreatedAt:    user.CreatedAt.Time.Format(time.RFC3339),
 			UpdatedAt:    user.UpdatedAt.Time.Format(time.RFC3339),
 			Email:        user.Email,
+			IsChirpyRed:  user.IsChirpyRed,
 			Token:        token,
 			RefreshToken: refreshToken,
 		},
@@ -129,10 +131,11 @@ func UpdateUserHandle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response, err := json.Marshal(UserResponse{
-		ID:        user.ID.String(),
-		CreatedAt: user.CreatedAt.Time.Format(time.RFC3339),
-		UpdatedAt: user.UpdatedAt.Time.Format(time.RFC3339),
-		Email:     user.Email,
+		ID:          user.ID.String(),
+		CreatedAt:   user.CreatedAt.Time.Format(time.RFC3339),
+		UpdatedAt:   user.UpdatedAt.Time.Format(time.RFC3339),
+		Email:       user.Email,
+		IsChirpyRed: user.IsChirpyRed,
 	})
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
