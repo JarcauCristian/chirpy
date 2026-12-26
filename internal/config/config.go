@@ -12,8 +12,10 @@ import (
 	"github.com/JarcauCristian/chirpy/internal/database"
 )
 
-const DefaultPort = 8080
-const PortEnvKey = "PORT"
+const (
+	DefaultPort = 8080
+	PortEnvKey  = "PORT"
+)
 
 var ErrPortOutsideRange = errors.New("the port is outside of the standard TCP/UDP port range (1, 65535)")
 
@@ -22,6 +24,7 @@ type Config struct {
 	DbQueries      *database.Queries
 	FileServerHits atomic.Int32
 	TokenSecret    string
+	PolkaKey       string
 }
 
 func NewConfig() Config {
@@ -87,6 +90,20 @@ func (c *Config) SetTokenSecret(tokenSecret string, fromEnv bool) error {
 	}
 
 	c.TokenSecret = secret
+	return nil
+}
+
+func (c *Config) SetPolkaKey(polkaKey string, fromEnv bool) error {
+	key := polkaKey
+	if fromEnv {
+		key = os.Getenv("POLKA_KEY")
+	}
+
+	if key == "" {
+		return errors.New("Polka key cannot be empty")
+	}
+
+	c.PolkaKey = key
 	return nil
 }
 

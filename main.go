@@ -31,32 +31,34 @@ func parseArgs(args []string) (*config.Config, error) {
 	return &c, nil
 }
 
-func main() {
+func setupConfig() *config.Config {
 	if err := godotenv.Load(); err != nil {
 		log.Fatalf("Failed to load the environment file: err=%s", err.Error())
 	}
 
-	config, err := parseArgs(os.Args)
+	cfg, err := parseArgs(os.Args)
 	if err != nil {
 		log.Fatalf("Failed to build the configuration from the arguments: err=%s", err.Error())
 	}
 
-	if err := config.SetDbQueries("", true); err != nil {
+	if err := cfg.SetDbQueries("", true); err != nil {
 		log.Fatalf("Failed to setup the database: err=%s", err.Error())
 	}
 
-	if err := config.SetTokenSecret("", true); err != nil {
-		log.Fatalf("Failed to setup the database: err=%s", err.Error())
+	if err := cfg.SetTokenSecret("", true); err != nil {
+		log.Fatalf("Failed to setup the token secret: err=%s", err.Error())
 	}
 
-	mux := http.NewServeMux()
-	server := &http.Server{
-		Addr:    fmt.Sprintf(":%d", config.Port),
-		Handler: mux,
+	if err := cfg.SetPolkaKey("", true); err != nil {
+		log.Fatalf("Failed to setup the Polka key: err=%s", err.Error())
 	}
 
-	metricsMiddleware := middleware.MiddlewareMetricsInc(config)
-	apiConfigMiddleware := middleware.MiddlewareApiConfig(config)
+	return cfg
+}
+
+func setupRoutes(cfg *config.Config, mux *http.ServeMux) {
+	metricsMiddleware := middleware.MiddlewareMetricsInc(cfg)
+	apiConfigMiddleware := middleware.MiddlewareApiConfig(cfg)
 
 	mux.HandleFunc("GET /api/healthz", handle.HealthzHandle)
 	mux.Handle("POST /api/login", apiConfigMiddleware(handle.LoginHandle))
@@ -118,6 +120,17 @@ func main() {
 	)
 
 	mux.Handle("POST /api/polka/webhooks", apiConfigMiddleware(handle.PolkaWebHookHandle))
+}
+
+func main() {
+	cfg := setupConfig()
+
+	mux := http.NewServeMux()
+	server := &http.Server{
+		Addr:    fmt.Sprintf(":%d", cfg.Port),
+		Handler: mux,
+	}
+	setupRoutes(cfg, mux)
 
 	log.Printf("Server is listening on %s...\n", server.Addr)
 	if err := server.ListenAndServe(); err != nil {

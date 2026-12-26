@@ -19,6 +19,21 @@ const (
 	RefreshTokenTTL = 60 * 24 * time.Hour
 )
 
+func stripPrefixOrError(header string, prefix string) (string, error) {
+	token, ok := strings.CutPrefix(header, prefix)
+	if !ok {
+		return "", fmt.Errorf("the header value is malformed: %s", header)
+	}
+
+	trimmed := strings.Trim(token, " ")
+
+	if trimmed == "" {
+		return "", fmt.Errorf("the token is empty")
+	}
+
+	return trimmed, nil
+}
+
 func HashPassword(password string) (string, error) {
 	if password == "" {
 		return "", fmt.Errorf("password cannot be empty")
@@ -33,18 +48,16 @@ func GetBearerToken(headers http.Header) (string, error) {
 		return "", errors.New("there is no 'Authorization' header present")
 	}
 
-	token, ok := strings.CutPrefix(authorizationValue, "Bearer ")
-	if !ok {
-		return "", fmt.Errorf("the header value is malformed: %s", authorizationValue)
+	return stripPrefixOrError(authorizationValue, "Bearer ")
+}
+
+func GetAPIKey(headers http.Header) (string, error) {
+	authorizationValue := headers.Get("Authorization")
+	if authorizationValue == "" {
+		return "", errors.New("there is no 'Authorization' header present")
 	}
 
-	trimmed := strings.Trim(token, " ")
-
-	if trimmed == "" {
-		return "", fmt.Errorf("the token is empty")
-	}
-
-	return trimmed, nil
+	return stripPrefixOrError(authorizationValue, "ApiKey ")
 }
 
 func CheckPassword(password, hash string) (bool, error) {

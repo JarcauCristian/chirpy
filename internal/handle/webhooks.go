@@ -6,14 +6,26 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JarcauCristian/chirpy/internal/auth"
 	"github.com/JarcauCristian/chirpy/internal/config"
 	"github.com/JarcauCristian/chirpy/internal/middleware"
 )
 
 func PolkaWebHookHandle(w http.ResponseWriter, r *http.Request) {
-	defer r.Body.Close()
 	cfg := r.Context().Value(middleware.ConfigKey).(*config.Config)
 
+	apiKey, err := auth.GetAPIKey(r.Header)
+	if err != nil {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+
+	if apiKey != cfg.PolkaKey {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+
+	defer r.Body.Close()
 	var request struct {
 		Event string            `json:"event"`
 		Data  map[string]string `json:"data"`

@@ -68,6 +68,54 @@ func TestGetBearerToken(t *testing.T) {
 	}
 }
 
+func TestGetAPIKeyNoAuthorizationHeader(t *testing.T) {
+	headers := http.Header{}
+
+	_, err := GetAPIKey(headers)
+	if err == nil {
+		t.Fatal("expected an error when there is no 'Authorization' header present")
+	}
+}
+
+func TestGetAPIKey(t *testing.T) {
+	cases := map[string]bearerTokenCase{
+		"correct_token": {
+			Token:      "ApiKey eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTUxNjIzOTAyMn0.KMUFsIDTnFmyG3nMiGM6H9FNFUROf3wh7SmqJp-QV30",
+			ShouldFail: false,
+		},
+		"lower_case_api_key": {
+			Token:      "apikey eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTUxNjIzOTAyMn0.KMUFsIDTnFmyG3nMiGM6H9FNFUROf3wh7SmqJp-QV30",
+			ShouldFail: true,
+		},
+		"no_spaces": {
+			Token:      "ApiKeyeyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTUxNjIzOTAyMn0.KMUFsIDTnFmyG3nMiGM6H9FNFUROf3wh7SmqJp-QV30",
+			ShouldFail: true,
+		},
+		"malformed_token": {
+			Token:      "ApiKe eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTUxNjIzOTAyMn0.KMUFsIDTnFmyG3nMiGM6H9FNFUROf3wh7SmqJp-QV30",
+			ShouldFail: true,
+		},
+		"incorrect_token": {
+			Token:      "this ain't no token",
+			ShouldFail: true,
+		},
+	}
+
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			headers := createAuthorizationHTTPHeaderFromString(c.Token)
+			token, err := GetAPIKey(headers)
+			if c.ShouldFail && err == nil {
+				t.Fatalf("expected an error for token '%s', got none", c.Token)
+			}
+
+			if len(token) == 0 && err == nil {
+				t.Fatalf("expected an error for a zero length token")
+			}
+		})
+	}
+}
+
 func TestGetBearerTokenNoAuthorizationHeader(t *testing.T) {
 	headers := http.Header{}
 
