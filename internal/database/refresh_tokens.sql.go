@@ -55,3 +55,15 @@ func (q *Queries) GetUserByRefreshToken(ctx context.Context, token string) (uuid
 	err := row.Scan(&user_id)
 	return user_id, err
 }
+
+const revokeRefreshToken = `-- name: RevokeRefreshToken :exec
+UPDATE refresh_tokens
+SET updated_at = now(),
+    revoked_at = now()
+WHERE token = $1
+`
+
+func (q *Queries) RevokeRefreshToken(ctx context.Context, token string) error {
+	_, err := q.db.ExecContext(ctx, revokeRefreshToken, token)
+	return err
+}

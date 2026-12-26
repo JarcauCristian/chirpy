@@ -61,6 +61,7 @@ func main() {
 	mux.HandleFunc("GET /api/healthz", handle.HealthzHandle)
 	mux.Handle("POST /api/login", apiConfigMiddleware(handle.LoginHandle))
 	mux.Handle("POST /api/refresh", apiConfigMiddleware(handle.RefreshTokenHandle))
+	mux.Handle("POST /api/revoke", apiConfigMiddleware(handle.RevokeRefreshToken))
 
 	mux.Handle("POST /api/users", apiConfigMiddleware(handle.CreateUserHandle))
 

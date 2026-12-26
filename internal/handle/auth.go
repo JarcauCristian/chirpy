@@ -117,3 +117,22 @@ func RefreshTokenHandle(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	w.Write(res)
 }
+
+func RevokeRefreshToken(w http.ResponseWriter, r *http.Request) {
+	cfg := r.Context().Value(middleware.ConfigKey).(*config.Config)
+
+	refreshToken, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+
+	err = cfg.DbQueries.RevokeRefreshToken(r.Context(), refreshToken)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		w.Write([]byte("revocation failed"))
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}

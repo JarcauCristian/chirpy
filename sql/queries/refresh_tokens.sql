@@ -12,3 +12,9 @@ RETURNING *;
 -- name: GetUserByRefreshToken :one
 SELECT user_id FROM refresh_tokens
 WHERE token = $1;
+
+-- name: RevokeRefreshToken :exec
+UPDATE refresh_tokens
+SET updated_at = now(),
+    revoked_at = now()
+WHERE token = $1;
