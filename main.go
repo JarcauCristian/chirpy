@@ -84,16 +84,20 @@ func main() {
 	mux.Handle(
 		"GET /api/chirps",
 		apiConfigMiddleware(
-			middleware.AuthorizationMiddleware(
-				handle.GetChirpsHandle,
-			),
+			handle.GetChirpsHandle,
 		),
 	)
 	mux.Handle(
 		"GET /api/chirps/{chirpID}",
 		apiConfigMiddleware(
+			handle.GetChirpHandle,
+		),
+	)
+	mux.Handle(
+		"DELETE /api/chirps/{chirpID}",
+		apiConfigMiddleware(
 			middleware.AuthorizationMiddleware(
-				handle.GetChirpHandle,
+				handle.DeleteChirpHandle,
 			),
 		),
 	)

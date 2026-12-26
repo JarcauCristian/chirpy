@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"time"
 
@@ -15,8 +16,7 @@ import (
 )
 
 type CreateChirpRequest struct {
-	Body   string        `json:"body"`
-	UserID uuid.NullUUID `json:"user_id"`
+	Body string `json:"body"`
 }
 
 type CreateChirpResponse struct {
@@ -32,6 +32,8 @@ func CreateChirpHandle(w http.ResponseWriter, r *http.Request) {
 	cfg := r.Context().Value(middleware.ConfigKey).(*config.Config)
 	userID := r.Context().Value(middleware.UserIDKey).(uuid.UUID)
 
+	log.Printf("userId: %s", userID)
+
 	var request CreateChirpRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
@@ -41,7 +43,7 @@ func CreateChirpHandle(w http.ResponseWriter, r *http.Request) {
 
 	chirp, err := cfg.DbQueries.CreateChirp(r.Context(), database.CreateChirpParams{
 		Body:   request.Body,
-		UserID: request.UserID,
+		UserID: userID,
 	})
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
@@ -82,7 +84,7 @@ func GetChirpsHandle(w http.ResponseWriter, r *http.Request) {
 			CreatedAt: chirp.CreatedAt.Format(time.RFC3339),
 			UpdatedAt: chirp.UpdatedAt.Format(time.RFC3339),
 			Body:      chirp.Body,
-			UserID:    chirp.UserID.UUID.String(),
+			UserID:    chirp.UserID.String(),
 		})
 	}
 
@@ -129,7 +131,7 @@ func GetChirpHandle(w http.ResponseWriter, r *http.Request) {
 		CreatedAt: chirp.CreatedAt.Format(time.RFC3339),
 		UpdatedAt: chirp.UpdatedAt.Format(time.RFC3339),
 		Body:      chirp.Body,
-		UserID:    chirp.UserID.UUID.String(),
+		UserID:    chirp.UserID.String(),
 	})
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
@@ -138,4 +140,36 @@ func GetChirpHandle(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusOK)
 	w.Write(response)
+}
+
+func DeleteChirpHandle(w http.ResponseWriter, r *http.Request) {
+	cfg := r.Context().Value(middleware.ConfigKey).(*config.Config)
+	userID := r.Context().Value(middleware.UserIDKey).(uuid.UUID)
+
+	chirpID := r.PathValue("chirpID")
+	if chirpID == "" {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	id, err := uuid.Parse(chirpID)
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write([]byte("Invalid Chirp ID."))
+		return
+	}
+
+	chirp, err := cfg.DbQueries.GetChirp(r.Context(), id)
+	if errors.Is(err, sql.ErrNoRows) {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+
+	if userID != chirp.UserID {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+
+	cfg.DbQueries.DeleteChirp(r.Context(), id)
+	w.WriteHeader(http.StatusNoContent)
 }
