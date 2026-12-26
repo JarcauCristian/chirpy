@@ -10,7 +10,7 @@ VALUES(
 RETURNING *;
 
 -- name: GetUserByRefreshToken :one
-SELECT user_id FROM refresh_tokens
+SELECT * FROM refresh_tokens
 WHERE token = $1;
 
 -- name: RevokeRefreshToken :exec

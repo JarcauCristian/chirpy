@@ -88,13 +88,18 @@ func RefreshTokenHandle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID, err := cfg.DbQueries.GetUserByRefreshToken(r.Context(), refreshToken)
+	stored, err := cfg.DbQueries.GetUserByRefreshToken(r.Context(), refreshToken)
 	if err != nil {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
 
-	token, err := auth.MakeJWT(userID, cfg.TokenSecret, auth.AccessTokenTTL)
+	if stored.RevokedAt.Valid || stored.ExpiresAt.Time.Before(time.Now()) {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+
+	token, err := auth.MakeJWT(stored.UserID, cfg.TokenSecret, auth.AccessTokenTTL)
 	if err != nil {
 		w.WriteHeader(http.StatusUnauthorized)
 		w.Write([]byte("token refresh failed"))
