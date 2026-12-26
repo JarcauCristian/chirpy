@@ -1,6 +1,7 @@
 package handle
 
 import (
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"time"
@@ -17,11 +18,12 @@ type UserRequest struct {
 }
 
 type UserResponse struct {
-	ID        string `json:"id"`
-	CreatedAt string `json:"created_at"`
-	UpdatedAt string `json:"updated_at"`
-	Email     string `json:"email"`
-	Token     string `json:"token"`
+	ID           string `json:"id"`
+	CreatedAt    string `json:"created_at"`
+	UpdatedAt    string `json:"updated_at"`
+	Email        string `json:"email"`
+	Token        string `json:"token"`
+	RefreshToken string `json:"refresh_token"`
 }
 
 func CreateUserHandle(w http.ResponseWriter, r *http.Request) {
@@ -60,13 +62,29 @@ func CreateUserHandle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	refreshToken := auth.MakeRefreshToken()
+	_, err = cfg.DbQueries.CreateRefreshToken(r.Context(), database.CreateRefreshTokenParams{
+		Token:  refreshToken,
+		UserID: user.ID,
+		ExpiresAt: sql.NullTime{
+			Time:  time.Now().Add(auth.RefreshTokenTTL),
+			Valid: true,
+		},
+	})
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		w.Write([]byte("User creation failed."))
+		return
+	}
+
 	response, err := json.Marshal(
 		UserResponse{
-			ID:        user.ID.String(),
-			CreatedAt: user.CreatedAt.Time.Format(time.RFC3339),
-			UpdatedAt: user.UpdatedAt.Time.Format(time.RFC3339),
-			Email:     user.Email,
-			Token:     token,
+			ID:           user.ID.String(),
+			CreatedAt:    user.CreatedAt.Time.Format(time.RFC3339),
+			UpdatedAt:    user.UpdatedAt.Time.Format(time.RFC3339),
+			Email:        user.Email,
+			Token:        token,
+			RefreshToken: refreshToken,
 		},
 	)
 	if err != nil {

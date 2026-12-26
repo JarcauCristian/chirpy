@@ -1,38 +1,26 @@
 package handle
 
 import (
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"time"
 
 	"github.com/JarcauCristian/chirpy/internal/auth"
 	"github.com/JarcauCristian/chirpy/internal/config"
+	"github.com/JarcauCristian/chirpy/internal/database"
 	"github.com/JarcauCristian/chirpy/internal/middleware"
 )
-
-func sanitizeExpiresInSeconds(expiresInSeconds int) time.Duration {
-	if time.Duration(expiresInSeconds)*time.Second > time.Hour || expiresInSeconds == 0 {
-		return time.Hour
-	}
-
-	return time.Duration(expiresInSeconds) * time.Second
-}
 
 func LoginHandle(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 
-	var request struct {
-		Email            string `json:"email"`
-		ExpiresInSeconds int    `json:"expires_in_seconds,omitempty"`
-		Password         string `json:"password"`
-	}
+	var request UserRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		w.Write([]byte("Invalid request body."))
 		return
 	}
-
-	expiresInSeconds := sanitizeExpiresInSeconds(request.ExpiresInSeconds)
 
 	cfg := r.Context().Value(middleware.ConfigKey).(*config.Config)
 	user, err := cfg.DbQueries.GetUserByEmail(r.Context(), request.Email)
@@ -49,7 +37,22 @@ func LoginHandle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := auth.MakeJWT(user.ID, cfg.TokenSecret, expiresInSeconds)
+	token, err := auth.MakeJWT(user.ID, cfg.TokenSecret, auth.AccessTokenTTL)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		w.Write([]byte("authentication failed"))
+		return
+	}
+
+	refreshToken := auth.MakeRefreshToken()
+	_, err = cfg.DbQueries.CreateRefreshToken(r.Context(), database.CreateRefreshTokenParams{
+		Token:  refreshToken,
+		UserID: user.ID,
+		ExpiresAt: sql.NullTime{
+			Time:  time.Now().Add(auth.RefreshTokenTTL),
+			Valid: true,
+		},
+	})
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		w.Write([]byte("authentication failed"))
@@ -58,11 +61,12 @@ func LoginHandle(w http.ResponseWriter, r *http.Request) {
 
 	response, err := json.Marshal(
 		UserResponse{
-			ID:        user.ID.String(),
-			CreatedAt: user.CreatedAt.Time.Format(time.RFC3339),
-			UpdatedAt: user.UpdatedAt.Time.Format(time.RFC3339),
-			Email:     user.Email,
-			Token:     token,
+			ID:           user.ID.String(),
+			CreatedAt:    user.CreatedAt.Time.Format(time.RFC3339),
+			UpdatedAt:    user.UpdatedAt.Time.Format(time.RFC3339),
+			Email:        user.Email,
+			Token:        token,
+			RefreshToken: refreshToken,
 		},
 	)
 	if err != nil {

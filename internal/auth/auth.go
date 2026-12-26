@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
@@ -10,6 +12,11 @@ import (
 	"github.com/alexedwards/argon2id"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+)
+
+const (
+	AccessTokenTTL  = time.Hour
+	RefreshTokenTTL = 60 * 24 * time.Hour
 )
 
 func HashPassword(password string) (string, error) {
@@ -47,6 +54,12 @@ func CheckPassword(password, hash string) (bool, error) {
 
 	match, _, err := argon2id.CheckHash(password, hash)
 	return match, err
+}
+
+func MakeRefreshToken() string {
+	secret := make([]byte, 32)
+	rand.Read(secret)
+	return hex.EncodeToString(secret)
 }
 
 func MakeJWT(userID uuid.UUID, tokenSecret string, expiresIn time.Duration) (string, error) {
