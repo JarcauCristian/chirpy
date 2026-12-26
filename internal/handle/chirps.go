@@ -70,7 +70,22 @@ func CreateChirpHandle(w http.ResponseWriter, r *http.Request) {
 
 func GetChirpsHandle(w http.ResponseWriter, r *http.Request) {
 	cfg := r.Context().Value(middleware.ConfigKey).(*config.Config)
-	chirps, err := cfg.DbQueries.GetChirps(r.Context())
+
+	authorID := r.URL.Query().Get("author_id")
+
+	var chirps []database.Chirp
+	var err error
+	if authorID != "" {
+		id, parsingErr := uuid.Parse(authorID)
+		if parsingErr != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			w.Write([]byte("Invalid author_id format."))
+			return
+		}
+		chirps, err = cfg.DbQueries.GetChirpsByUserId(r.Context(), id)
+	} else {
+		chirps, err = cfg.DbQueries.GetChirps(r.Context())
+	}
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		w.Write([]byte("Chirp retrieval failed."))
