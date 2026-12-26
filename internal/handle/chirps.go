@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -72,6 +73,7 @@ func GetChirpsHandle(w http.ResponseWriter, r *http.Request) {
 	cfg := r.Context().Value(middleware.ConfigKey).(*config.Config)
 
 	authorID := r.URL.Query().Get("author_id")
+	sort := r.URL.Query().Get("sort")
 
 	var chirps []database.Chirp
 	var err error
@@ -90,6 +92,11 @@ func GetChirpsHandle(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 		w.Write([]byte("Chirp retrieval failed."))
 		return
+	}
+
+	switch sort {
+	case "desc":
+		slices.Reverse(chirps)
 	}
 
 	var response []CreateChirpResponse
